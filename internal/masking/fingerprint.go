@@ -42,6 +42,7 @@ func Fingerprint(st settings.Settings) string {
 		Actions   map[string]string `json:"actions,omitempty"`
 		Allow     []string          `json:"allow,omitempty"`
 		Shape     bool              `json:"shape,omitempty"`
+		Short     bool              `json:"short,omitempty"`
 		Model     *modelPart        `json:"model,omitempty"`
 		RulePacks []string          `json:"rulePacks,omitempty"`
 		// Images: "" sent as written, as a magpie from before images
@@ -51,7 +52,7 @@ func Fingerprint(st settings.Settings) string {
 	}{
 		Secrets: st.Redact, Personal: st.RedactPersonal, Kinds: st.RedactKinds, Words: st.RedactWords,
 		AnyCase: st.RedactWordsAnyCase, Whole: st.RedactWordsWhole, Rules: st.RedactRules,
-		Actions: st.RedactActions, Allow: st.RedactAllow, Shape: st.RedactShape,
+		Actions: st.RedactActions, Allow: st.RedactAllow, Shape: st.RedactShape, Short: st.RedactShortPlaceholders,
 		Images: imagesPart(st),
 	}
 	if (st.Redact || st.RedactPersonal) && ModelWanted(st) {

@@ -2068,7 +2068,7 @@ func maskJSON(body []byte, o Options, pass *cleanPass) ([]byte, int, bool) {
 			h.Head, h.Len = Hint("SECRET", s)
 			if act == Warn {
 				if o.Seen != nil {
-					h.Placeholder = tag("SECRET", s)
+					h.Placeholder = o.nameOf("SECRET", s)
 					o.Seen(h)
 				}
 				return s

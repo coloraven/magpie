@@ -116,6 +116,9 @@ type Options struct {
 	// Shape sends a key as a made-up key of its form, not a placeholder
 	// (shape.go)
 	Shape bool
+	// ShortPlaceholders names each value {{姓名1}}, {{邮箱1}} by kind
+	// and a sequence number, instead of {{PERSON_bzp3r5vm}} (#12012).
+	ShortPlaceholders bool
 
 	// Actions is what is done with a value of a kind (a Hit's Kind) other
 	// than masking it, where the user chose: Warn sends it as written,
@@ -1147,6 +1150,7 @@ func makeRoom() {
 		delete(shapes, p)
 		delete(used, p)
 		delete(homes, p)
+		clearShort(p)
 	}
 	if len(sources) > 0 {
 		live := make(map[string]struct{}, len(values))
@@ -1169,7 +1173,18 @@ func (o Options) put() func(kind, v string) string {
 	if o.Shape {
 		return standIn(o.shaped)
 	}
+	if o.ShortPlaceholders {
+		return standIn(shortPlaceholder)
+	}
 	return standIn(placeholder)
+}
+
+// nameOf is the placeholder a value is reported by when it is warned of.
+func (o Options) nameOf(kind, v string) string {
+	if o.ShortPlaceholders {
+		return shortPlaceholder(kind, v)
+	}
+	return tag(kind, v)
 }
 
 // ---- masking --------------------------------------------------------------------
@@ -1532,6 +1547,9 @@ func (o Options) previewPut() func(kind, v string) string {
 		}
 	}
 	tagOrShape := put
+	if o.ShortPlaceholders {
+		tagOrShape = shortPreviewPut()
+	}
 	put = func(kind, v string) string {
 		if kind == "USERNAME" {
 			return standInOf(v) // a user name's made-up name (shape.go)
@@ -2515,7 +2533,7 @@ func apply(s string, found []span, put func(kind, v string) string, o Options) (
 			// a mask or a block inside it still masks (#9232)
 			warnEnd, warnBy = f.end, f.by
 			if o.Seen != nil || o.at != nil {
-				h.Placeholder = tag(f.kind, v)
+				h.Placeholder = o.nameOf(f.kind, v)
 			}
 			if o.Seen != nil {
 				if o.sent {
@@ -2794,7 +2812,7 @@ func restoreIn(in *shown, g *given, s string, escaped bool, put map[string]int, 
 	}
 	var b strings.Builder
 	last, fed := 0, 0
-	for _, m := range placeholderBody.FindAllStringIndex(s, -1) {
+	for _, m := range placeholderMatches(s) {
 		a, z := m[0], m[1]
 		if a >= 2 && s[a-2] == '%' && s[a-1] == '7' && (s[a] == 'B' || s[a] == 'b') && a+1 < z && isLetter(s[a+1]) {
 			a++ // found from the B of a link's %7B
@@ -2853,17 +2871,46 @@ func restoreIn(in *shown, g *given, s string, escaped bool, put map[string]int, 
 	return b.String(), backs
 }
 
+// placeholderMatches is every canonical or short placeholder body in s, in
+// order: restore walks both forms in one pass.
+func placeholderMatches(s string) [][2]int {
+	var out [][2]int
+	for _, m := range placeholderBody.FindAllStringIndex(s, -1) {
+		out = append(out, [2]int{m[0], m[1]})
+	}
+	if shortActive() && strings.Contains(s, "{{") {
+		for _, m := range shortBodyRe.FindAllStringIndex(s, -1) {
+			out = append(out, [2]int{m[0], m[1]})
+		}
+	}
+	slices.SortFunc(out, func(a, b [2]int) int { return a[0] - b[0] })
+	return out
+}
+
 // unresolvedIn counts placeholders in s that values has no value for.
 // A canonical placeholder is enough to know magpie made one: its kind and
-// eight-letter hash are not ordinary text (canonical).
+// eight-letter hash are not ordinary text (canonical). A short one counts
+// only between braces, so ordinary text like 姓名1 is never counted.
 func unresolvedIn(g *given, s string) int {
-	if !strings.Contains(s, "{{") || !strings.Contains(s, "_") {
+	if !strings.Contains(s, "{{") {
 		return 0
 	}
 	n := 0
-	for _, m := range placeholderRe.FindAllStringIndex(s, -1) {
-		if _, ok := meant(g, s, m[0]+2, m[1]-2); !ok {
-			n++
+	if strings.Contains(s, "_") {
+		for _, m := range placeholderRe.FindAllStringIndex(s, -1) {
+			if _, ok := meant(g, s, m[0]+2, m[1]-2); !ok {
+				n++
+			}
+		}
+	}
+	if shortActive() {
+		for _, m := range shortBodyRe.FindAllStringIndex(s, -1) {
+			if !inBraces(s, m[0], m[1]) {
+				continue
+			}
+			if _, ok := values["{{"+s[m[0]:m[1]]+"}}"]; !ok {
+				n++
+			}
 		}
 	}
 	return n
@@ -3059,6 +3106,9 @@ func braceTail(s string) int {
 		return len(t) // {, {{, {{␠
 	}
 	if c := body[0]; !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') {
+		if shortBodyPrefix(strings.TrimSuffix(body, "}")) {
+			return len(t)
+		}
 		return 0
 	}
 	j := 0
@@ -3067,9 +3117,15 @@ func braceTail(s string) int {
 	}
 	rest := strings.TrimLeft(body[j:], " \t")
 	if rest != "" && rest != "}" {
+		if shortBodyPrefix(strings.TrimSuffix(body, "}")) {
+			return len(t)
+		}
 		return 0
 	}
 	if j < len(body) && placeholderBody.FindString(body[:j]) != body[:j] {
+		if shortBodyPrefix(body[:j]) {
+			return len(t)
+		}
 		return 0 // a space or a brace after something that is no placeholder
 	}
 	return len(t)

@@ -125,6 +125,8 @@ function renderRedact(s, keep) {
     r.append(who, val);
     box.append(r);
   }
+  row(t("Short numbered placeholders"), t("Name each masked value by type and number, like {{name1}} and {{email1}}, instead of a long hash, so it costs fewer tokens. Off keeps existing placeholders and the prompt cache"),
+    onOff(s.redactShortPlaceholders, (redactShortPlaceholders) => savePrefs({ ...keep, redactShortPlaceholders }))).id = "redactShortPlaceholdersRow";
   row(t("Masked words in any case"), t("A word also matches in other capitals: Nightjar masks NIGHTJAR and nightjar too"),
     onOff(s.redactWordsAnyCase, (redactWordsAnyCase) => savePrefs({ ...keep, redactWordsAnyCase }))).id = "redactWordsAnyCaseRow";
   row(t("Whole words only"), t("A word is not masked inside a longer one: ABC masks ABC and 'ABC' but not XABCD, and 123456 not 0.123456"),

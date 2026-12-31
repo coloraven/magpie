@@ -192,6 +192,12 @@ func within(a, b string) bool {
 // given; called with mu held for reading.
 func meant(g *given, s string, a, z int) (string, bool) {
 	body := s[a:z]
+	if shortActive() && inBraces(s, a, z) {
+		p := "{{" + body + "}}"
+		if _, ok := values[p]; ok {
+			return p, true
+		}
+	}
 	cut := strings.LastIndexByte(body, '_')
 	if len(body)-cut-1 == 8 {
 		p := canonical(body)
@@ -202,7 +208,7 @@ func meant(g *given, s string, a, z int) (string, bool) {
 			return p, true
 		}
 	}
-	if !inBraces(s, a, z) {
+	if cut < 0 || !inBraces(s, a, z) {
 		return "", false
 	}
 	return g.miscopied(body[:cut], body[cut+1:])

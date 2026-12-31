@@ -181,7 +181,10 @@ func (r *plainRead) said(key, s string) bool {
 // some, 6 to 10. Looked for ahead of it, since the regexp is run by a
 // machine that takes every letter for a possible start.
 func mayPlace(s string) bool {
-	return bodyIn(s, 8, 8) || strings.Contains(s, "{{") && bodyIn(s, 8-slips, 8+slips)
+	if bodyIn(s, 8, 8) || strings.Contains(s, "{{") && bodyIn(s, 8-slips, 8+slips) {
+		return true
+	}
+	return shortActive() && strings.Contains(s, "{{") && shortBodyRe.MatchString(s)
 }
 
 // bodyIn says s has a "_" with at least least and at most most letters or

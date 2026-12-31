@@ -405,10 +405,16 @@ type Settings struct {
 	MaskingOff       bool               `json:"maskingOff,omitempty"`
 	RedactModelScore map[string]float64 `json:"redactModelScore,omitempty"`
 	RedactShape      bool               `json:"redactShape,omitempty"`
-	RedactModel      bool               `json:"redactModel,omitempty"`
-	RedactModelName  string             `json:"redactModelName,omitempty"`
-	RedactModelOff   bool               `json:"redactModelOff,omitempty"`
-	RedactModelAuto  bool               `json:"redactModelAuto,omitempty"`
+	// RedactShortPlaceholders names each masked value by its kind and a
+	// sequential number inside {{}}, as {{姓名1}} and {{邮箱1}}, instead
+	// of the long {{PERSON_bzp3r5vm}} hash: a short name costs fewer
+	// tokens than the value it stands for (#12012). Off by default so
+	// already-running conversations keep their prompt cache.
+	RedactShortPlaceholders bool   `json:"redactShortPlaceholders,omitempty"`
+	RedactModel             bool   `json:"redactModel,omitempty"`
+	RedactModelName         string `json:"redactModelName,omitempty"`
+	RedactModelOff          bool   `json:"redactModelOff,omitempty"`
+	RedactModelAuto         bool   `json:"redactModelAuto,omitempty"`
 	// AgentRedact is an agent's own masking (rgb_cn on X), by the id its
 	// lists are kept by (lower-cased, as AgentSuffix): access.RedactOn
 	// masks its requests even where the settings above mask nothing,
