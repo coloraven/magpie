@@ -171,12 +171,15 @@ func TestCleanUnderItsOptions(t *testing.T) {
 		"Allow":             func(o *Options, _ *time.Time) { o.Allow = []string{"example"} },
 		"Shape":             func(o *Options, _ *time.Time) { o.Shape = true },
 		"ShortPlaceholders": func(o *Options, _ *time.Time) { o.ShortPlaceholders = true },
-		"Route":             func(o *Options, _ *time.Time) { o.Route = "another" },
-		"MinScore":          func(o *Options, _ *time.Time) { o.MinScore = 0.9 },
-		"ModelGeneration":   func(o *Options, _ *time.Time) { o.ModelGeneration = "g2" },
-		"NamesByModel":      func(o *Options, _ *time.Time) { o.NamesByModel = true },
-		"PluginKinds":       func(o *Options, _ *time.Time) { o.PluginKinds = []PluginKind{{Kind: "BADGE", Cat: "badge"}} },
-		"CatOn":             func(o *Options, _ *time.Time) { o.CatOn = map[string]bool{"badge": true} },
+		"Columns": func(o *Options, _ *time.Time) {
+			o.Columns = []ColumnRule{{Column: "姓名", Action: ColumnMask}}
+		},
+		"Route":           func(o *Options, _ *time.Time) { o.Route = "another" },
+		"MinScore":        func(o *Options, _ *time.Time) { o.MinScore = 0.9 },
+		"ModelGeneration": func(o *Options, _ *time.Time) { o.ModelGeneration = "g2" },
+		"NamesByModel":    func(o *Options, _ *time.Time) { o.NamesByModel = true },
+		"PluginKinds":     func(o *Options, _ *time.Time) { o.PluginKinds = []PluginKind{{Kind: "BADGE", Cat: "badge"}} },
+		"CatOn":           func(o *Options, _ *time.Time) { o.CatOn = map[string]bool{"badge": true} },
 		"ExtraModels": func(o *Options, _ *time.Time) {
 			o.ExtraModels = []PluginModel{{Model: func(ts []string) [][]Found { return make([][]Found, len(ts)) }}}
 		},

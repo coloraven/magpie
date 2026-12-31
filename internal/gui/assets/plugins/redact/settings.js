@@ -127,6 +127,20 @@ function renderRedact(s, keep) {
   }
   row(t("Short numbered placeholders"), t("Name each masked value by type and number, like {{name1}} and {{email1}}, instead of a long hash, so it costs fewer tokens. Off keeps existing placeholders and the prompt cache"),
     onOff(s.redactShortPlaceholders, (redactShortPlaceholders) => savePrefs({ ...keep, redactShortPlaceholders }))).id = "redactShortPlaceholdersRow";
+  const columns = el("textarea", "word-import-in");
+  columns.rows = 3;
+  columns.value = (s.redactColumns || []).map((r) => (r.format ? r.format + ":" : "") + r.column + ":" + r.action).join("\n");
+  columns.placeholder = t("Name:mask\ncsv:Order ID:keep");
+  columns.onchange = () => {
+    const rules = [];
+    for (const line of columns.value.split("\n")) {
+      const parts = line.split(":").map((x) => x.trim());
+      const [format, column, action] = parts.length === 3 ? parts : ["", parts[0], parts[1]];
+      if (column && (action === "mask" || action === "keep")) rules.push({ format, column, action });
+    }
+    savePrefs({ ...keep, redactColumns: rules });
+  };
+  row(t("Column rules for tables"), t("Markdown tables, CSV/TSV and JSON object arrays: mask or keep a whole column before the local model reads it. One rule per line: format:column:mask or keep, with format optional"), columns).id = "redactColumnsRow";
   row(t("Masked words in any case"), t("A word also matches in other capitals: Nightjar masks NIGHTJAR and nightjar too"),
     onOff(s.redactWordsAnyCase, (redactWordsAnyCase) => savePrefs({ ...keep, redactWordsAnyCase }))).id = "redactWordsAnyCaseRow";
   row(t("Whole words only"), t("A word is not masked inside a longer one: ABC masks ABC and 'ABC' but not XABCD, and 123456 not 0.123456"),

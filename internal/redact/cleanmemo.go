@@ -226,6 +226,10 @@ func appendCleanHeader(b []byte, o *Options) []byte {
 	for _, on := range [4]bool{o.WordsAnyCase, o.WordsWhole, o.Shape, o.ShortPlaceholders} {
 		b = append(strconv.AppendBool(b, on), 0)
 	}
+	b = strconv.AppendInt(b, int64(len(o.Columns)), 10)
+	for _, r := range o.Columns {
+		b = strconv.AppendQuote(strconv.AppendQuote(strconv.AppendQuote(append(b, 0), r.Format), r.Column), r.Action)
+	}
 	return b
 }
 

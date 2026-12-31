@@ -119,6 +119,15 @@ type Options struct {
 	// ShortPlaceholders names each value {{姓名1}}, {{邮箱1}} by kind
 	// and a sequence number, instead of {{PERSON_bzp3r5vm}} (#12012).
 	ShortPlaceholders bool
+	// Columns are per-column choices for structured data (#12011), run
+	// before the local model is asked about any text.
+	Columns []ColumnRule
+	// noModel are texts a structured column rule already handled: the
+	// local model and rule packs must not see them.
+	noModel map[string]bool
+	// columnKeep are the byte ranges in a text that a "keep" column
+	// protects from rules and known values.
+	columnKeep map[string][][2]int
 
 	// Actions is what is done with a value of a kind (a Hit's Kind) other
 	// than masking it, where the user chose: Warn sends it as written,
@@ -1509,7 +1518,14 @@ func Mask(s string, o Options) (string, int) {
 	o.sent = true
 	o.keys = takeKeys()
 	defer giveKeys(o.keys)
-	return mask(s, withModel(o, []string{s}), o.put(), false)
+	s, o, hits := o.withColumns(s, o.put())
+	if o.Seen != nil {
+		for _, h := range hits {
+			o.Seen(h)
+		}
+	}
+	out, n := mask(s, withModel(o, []string{s}), o.put(), false)
+	return out, n + len(hits)
 }
 
 // Preview is Mask with nothing remembered: each value goes as the
@@ -1517,6 +1533,7 @@ func Mask(s string, o Options) (string, int) {
 // user name its made-up name, an IP address its public-ip- name), which
 // isn't kept for Restore or as a value seen before (known.go).
 func Preview(s string, o Options) string {
+	s, o, _ = o.withColumns(s, o.previewPut())
 	out, _ := mask(s, withModel(o, []string{s}), o.previewPut(), false)
 	return out
 }
@@ -1524,7 +1541,17 @@ func Preview(s string, o Options) string {
 // PreviewEach is Preview of each of ts, the model asked about them all at
 // once. seen is told of what is found in each.
 func PreviewEach(ts []string, o Options, seen func(i int, h Hit)) []string {
-	o = withModel(o, ts)
+	o.noModel = map[string]bool{}
+	o.columnKeep = map[string][][2]int{}
+	texts := make([]string, len(ts))
+	for i, t := range ts {
+		out, _, hits := o.withColumns(t, o.previewPut())
+		ts[i], texts[i] = out, out
+		for _, h := range hits {
+			seen(i, h)
+		}
+	}
+	o = withModel(o, texts)
 	put := o.previewPut()
 	out := make([]string, len(ts))
 	for i, t := range ts {
@@ -2449,6 +2476,16 @@ func apply(s string, found []span, put func(kind, v string) string, o Options) (
 	}
 	// nothing inside a placeholder already there, or a made-up key
 	found = outsideShapes(s, found)
+	if keep := o.columnKeep[s]; len(keep) > 0 {
+		found = slices.DeleteFunc(found, func(f span) bool {
+			for _, r := range keep {
+				if f.start < r[1] && f.end > r[0] {
+					return true
+				}
+			}
+			return false
+		})
+	}
 	if strings.Contains(s, "{{") {
 		for _, p := range placeholderRe.FindAllStringIndex(s, -1) {
 			found = slices.DeleteFunc(found, func(f span) bool { return f.start < p[1] && f.end > p[0] })

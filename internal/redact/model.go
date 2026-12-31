@@ -310,11 +310,21 @@ func withModel(o Options, texts []string) Options {
 	o.modelDone = true
 	var ask []string
 	seen := map[string]bool{}
+	skipped := false
 	for _, t := range texts {
+		if o.noModel[t] {
+			skipped = true
+			continue
+		}
 		if len(t) >= 3 && !seen[t] {
 			seen[t] = true
 			ask = append(ask, t)
 		}
+	}
+	if skipped && o.Unread != nil {
+		// A text the local model never read is not a text with nothing
+		// in it: don't remember it as such (cleanmemo.go).
+		o.Unread.Store(true)
 	}
 	if len(ask) == 0 {
 		return o

@@ -431,10 +431,15 @@ type Settings struct {
 	// is pf-serve's own pick, "cpu" the CPU, else a GPU by its ggml id
 	// ("Vulkan1"; gunmu0721 on X: it filled the small card his display
 	// is on and lagged). This computer's, as its GPUs are.
-	RedactModelDevice string          `json:"redactModelDevice,omitempty"`
-	RedactPersonal    bool            `json:"redactPersonal,omitempty"`
-	RedactKinds       map[string]bool `json:"redactKinds,omitempty"`
-	RedactWords       []string        `json:"redactWords,omitempty"`
+	RedactModelDevice string `json:"redactModelDevice,omitempty"`
+	// RedactColumns holds the per-column choices for structured data
+	// (Markdown tables, CSV/TSV and JSON object arrays, #12011): a
+	// column may be masked whole or kept as written, taking precedence
+	// over the rules and the local model.
+	RedactColumns  []redact.ColumnRule `json:"redactColumns,omitempty"`
+	RedactPersonal bool                `json:"redactPersonal,omitempty"`
+	RedactKinds    map[string]bool     `json:"redactKinds,omitempty"`
+	RedactWords    []string            `json:"redactWords,omitempty"`
 	// RedactWordsAnyCase matches RedactWords in any case (ZoeCats on
 	// Discord); off, the default, a word is matched as written.
 	RedactWordsAnyCase bool `json:"redactWordsAnyCase,omitempty"`

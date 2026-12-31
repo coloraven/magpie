@@ -2020,15 +2020,44 @@ func maskJSON(body []byte, o Options, pass *cleanPass) ([]byte, int, bool) {
 	defsO.ExtraModels = nil
 	// the strings the model's walk read, for the walk that masks them
 	var read []string
-	if o.Model != nil || len(o.ExtraModels) > 0 {
-		// the model is asked once, for all of the request's texts
-		var texts []string
-		if ok := walkFlags(body, &ri, 0, flagSigned|flagDefs, walkLog{read: &read, past: past}, func(flags uint8, key, s string) string {
-			if masked(flags, key, s) && flags&flagDefs == 0 {
+	columnText := map[string]string{}
+	columnSwapped := 0
+	if len(o.Columns) > 0 {
+		o.noModel = map[string]bool{}
+		o.columnKeep = map[string][][2]int{}
+	}
+	// the model is asked once, for all of the request's texts
+	var texts []string
+	if ok := walkFlags(body, &ri, 0, flagSigned|flagDefs, walkLog{read: &read, past: past}, func(flags uint8, key, s string) string {
+		if masked(flags, key, s) && flags&flagDefs == 0 {
+			if len(o.Columns) > 0 {
+				edited, keep, hits, handled := columnsPass(s, o, o.put())
+				if handled {
+					columnText[s] = edited
+					o.noModel[s], o.noModel[edited] = true, true
+					if len(keep) > 0 {
+						o.columnKeep[edited] = keep
+					}
+					columnSwapped += len(hits)
+					if o.Seen != nil {
+						for _, h := range hits {
+							o.Seen(h)
+						}
+					}
+				}
+				texts = append(texts, edited)
+			} else {
 				texts = append(texts, s)
 			}
-			return s
-		}); ok {
+		}
+		return s
+	}); ok {
+		for i, t := range read {
+			if e, found := columnText[t]; found {
+				read[i] = e
+			}
+		}
+		if o.Model != nil || len(o.ExtraModels) > 0 {
 			if pass != nil && o.Personal && o.NamesByModel && len(declaredChineseNames(texts)) > 0 {
 				// a name one of them declares is masked in all of them
 				if len(past.runs) > 0 {
@@ -2037,9 +2066,9 @@ func maskJSON(body []byte, o Options, pass *cleanPass) ([]byte, int, bool) {
 				pass = nil
 			}
 			o = withModel(o, texts)
-		} else {
-			read = nil
 		}
+	} else {
+		read = nil
 	}
 	total := 0
 	var seen []seenValue
@@ -2054,6 +2083,9 @@ func maskJSON(body []byte, o Options, pass *cleanPass) ([]byte, int, bool) {
 	ok := walkFlags(body, &ri, 0, flagSigned|flagDefs, walkLog{edits: &edits, texts: read, past: past, pass: pass}, func(flags uint8, key, s string) string {
 		if dataURL(s) || flags&flagSigned != 0 {
 			return s
+		}
+		if e, found := columnText[s]; found {
+			s = e
 		}
 		if o.Secrets && flags&flagArgs != 0 && namedSecret(key, s) {
 			o.touch()
@@ -2110,7 +2142,7 @@ func maskJSON(body []byte, o Options, pass *cleanPass) ([]byte, int, bool) {
 	}
 	edits = append(edits, defEdits...)
 	if ri.found&flagSigned == 0 {
-		return withEdits(body, edits), total, true
+		return withEdits(body, edits), total + columnSwapped, true
 	}
 	var remask *remasker
 	if len(seen) > 0 {
